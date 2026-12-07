@@ -1,6 +1,10 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::os::windows::fs::OpenOptionsExt;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use cpui::Options;
@@ -28,7 +32,7 @@ fn run_self_test() {
     }
 
     let (tx, rx) = unbounded();
-    scanner::run_scan(None, &tx, &|| {});
+    scanner::run_scan(&[], &[], &[], &Arc::new(AtomicBool::new(false)), &tx, &|| {});
     let mut scan_duration = Duration::ZERO;
     let mut item_count = 0usize;
     let mut total_bytes = 0u64;
@@ -37,6 +41,7 @@ fn run_self_test() {
             duration,
             total_items,
             total_on_disk_bytes,
+            cancelled: _,
         } = msg
         {
             scan_duration = duration;
@@ -81,6 +86,8 @@ fn run_self_test() {
         file_count: files,
         selected: true,
         delete_contents_only: true,
+        requires_admin: false,
+        top_entries: Vec::new(),
     };
 
     let dry_report = cleaner::clean_items(std::slice::from_ref(&item), CleanMode::DryRun);
@@ -129,15 +136,17 @@ fn run_self_test() {
 
 fn main() -> Result<(), cpui::Error> {
     if std::env::args().any(|arg| arg == "--self-test") {
+        disksweep::win_native::attach_parent_console_if_cli();
         run_self_test();
         return Ok(());
     }
 
+    let cfg = disksweep::config::load_config();
     let options = Options::new("DiskSweep — Dọn dẹp ổ đĩa Windows")
-        .size(1200, 780)
+        .size(cfg.window_width.max(960), cfg.window_height.max(620))
         .min_size(960, 620)
         .decorations(false)
         .transparent(true)
         .app_id("com.disksweep.app");
-    cpui::run(options, DiskSweepApp::new())
+    cpui::run(options, DiskSweepApp::new(cfg))
 }

@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crossbeam_channel::Sender;
 
-use crate::models::{CleanMode, CleanReport, ScanItem};
+use crate::models::{CleanMode, CleanReport, ScanCategory, ScanItem};
 use crate::scanner::scan_directory_stats;
 
 const MAX_ERRORS: usize = 50;
@@ -115,6 +115,29 @@ pub fn clean_items(items: &[ScanItem], mode: CleanMode) -> CleanReport {
     };
 
     for item in items {
+        if item.category == ScanCategory::RecycleBin {
+            report.items_processed += 1;
+            match mode {
+                CleanMode::DryRun => {
+                    report.files_deleted += item.file_count;
+                    report.bytes_freed += item.on_disk_bytes;
+                }
+                CleanMode::RecycleBin | CleanMode::Permanent => {
+                    match crate::win_native::empty_recycle_bin() {
+                        Ok(()) => {
+                            report.files_deleted += item.file_count;
+                            report.bytes_freed += item.on_disk_bytes;
+                        }
+                        Err(e) => {
+                            report.files_skipped += item.file_count.max(1);
+                            push_error(&mut report, e);
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+
         if !item.path.exists() {
             continue;
         }
@@ -191,7 +214,32 @@ mod tests {
             file_count: count,
             selected: true,
             delete_contents_only,
+            requires_admin: false,
+            top_entries: Vec::new(),
         }
+    }
+
+    #[test]
+    fn test_clean_recycle_bin_category_dry_run() {
+        let item = ScanItem {
+            id: 99,
+            category: ScanCategory::RecycleBin,
+            priority: PriorityLevel::Safe,
+            display_name: "Thùng rác Windows (Recycle Bin)".to_string(),
+            path: std::path::PathBuf::from("Recycle Bin"),
+            on_disk_bytes: 1_048_576,
+            logical_bytes: 1_048_576,
+            file_count: 5,
+            selected: true,
+            delete_contents_only: true,
+            requires_admin: false,
+            top_entries: Vec::new(),
+        };
+        let report = clean_items(&[item], CleanMode::DryRun);
+        assert_eq!(report.items_processed, 1);
+        assert_eq!(report.files_deleted, 5);
+        assert_eq!(report.bytes_freed, 1_048_576);
+        assert_eq!(report.files_skipped, 0);
     }
 
     #[test]
