@@ -1,0 +1,43 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+*.pdb
+
+# Windows / OS
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# AI Coding Agents & Local Agent Workspaces
+.claude/
+CLAUDE.local.md
+.cursor/
+.cursorrules
+.cursorignore
+.codex/
+.gemini/
+.antigravity/
+.agents/
+.agent/
+.opencode/
+.windsurf/
+.windsurfrules
+.aider*
+.cline/
+.clinerules
+.roo/
+.roorules
+.kiro/
+.continue/
+.copilot/
+.cody/
+.herdr/
+herdr-team-tmp/
